@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartQuiz — الاختبار</title>
+  <style>
+    :root {
+      --bg: #0b1020; --card: #131c36; --text: #eef3ff; --muted: #9fb0d6;
+      --primary: #4f7cff; --accent: #22d3ee; --ok: #22c55e; --border: rgba(255,255,255,0.12);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      background: radial-gradient(circle at 10% 0%, rgba(79,124,255,0.22), transparent 35%), var(--bg);
+      color: var(--text);
+    }
+    .nav {
+      position: sticky; top: 0; z-index: 10; backdrop-filter: blur(12px);
+      background: rgba(11,16,32,0.88); border-bottom: 1px solid var(--border);
+      padding: 14px 24px; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center;
+    }
+    .brand { font-weight: 800; font-size: 18px; color: var(--accent); }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 10px; }
+    .nav-links a {
+      text-decoration: none; color: var(--text); padding: 8px 14px; border-radius: 10px;
+      border: 1px solid var(--border); background: rgba(255,255,255,0.04); font-size: 14px;
+    }
+    .nav-links a.active, .nav-links a:hover { background: linear-gradient(135deg, var(--primary), #6d5dfc); border-color: transparent; }
+    .container { max-width: 860px; margin: 28px auto; padding: 0 20px 48px; }
+    .filter-bar {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px 18px; margin-bottom: 18px;
+    }
+    .filter-bar a {
+      text-decoration: none; color: var(--muted); padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); font-size: 13px;
+    }
+    .filter-bar a.active { color: #071022; background: var(--accent); border-color: transparent; font-weight: 700; }
+    .result-card {
+      background: linear-gradient(135deg, rgba(34,197,94,0.2), rgba(34,211,238,0.16));
+      border: 1px solid rgba(34,197,94,0.45); border-radius: 18px; padding: 22px; margin-bottom: 22px;
+    }
+    .q-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 18px;
+      padding: 22px; margin-bottom: 16px; box-shadow: 0 12px 30px rgba(0,0,0,0.25);
+    }
+    .q-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin-bottom: 14px; }
+    .q-title { font-size: 17px; font-weight: 700; margin: 0; }
+    .diff { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: rgba(79,124,255,0.2); color: #cfe0ff; white-space: nowrap; }
+    .opt {
+      display: flex; align-items: center; gap: 10px; padding: 12px 14px; margin-bottom: 8px;
+      border-radius: 12px; border: 1px solid var(--border); background: rgba(255,255,255,0.03); cursor: pointer;
+    }
+    .opt:hover { border-color: var(--accent); background: rgba(34,211,238,0.08); }
+    .name-row { margin-bottom: 16px; }
+    .name-row input {
+      width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 14px;
+    }
+    .submit-btn {
+      width: 100%; padding: 15px; border: 0; border-radius: 14px;
+      background: linear-gradient(135deg, var(--primary), var(--accent)); color: #071022; font-weight: 800; font-size: 16px; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="brand">SmartQuiz</div>
+    <nav class="nav-links">
+      <a class="active" href="{{ url_for('quiz') }}">الاختبار</a>
+      {% if session.get('role') == 'admin' %}
+        <a href="{{ url_for('bank') }}">بنك الأسئلة</a>
+        <a href="{{ url_for('logs') }}">سجل التسليمات</a>
+      {% endif %}
+      <a href="{{ url_for('logout') }}">خروج</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    {% if result %}
+      <section class="result-card">
+        <h2 style="margin:0 0 8px;">تم تسليم الاختبار — {{ result.name }}</h2>
+        <p style="margin:0; font-size:17px;">
+          النتيجة: <strong>{{ result.score }} / {{ result.total }}</strong> ({{ result.percent }}%)
+        </p>
+        <div style="margin-top:14px;">
+          <a href="{{ url_for('quiz') }}" style="color:var(--accent); font-weight:700;">إعادة الاختبار</a>
+        </div>
+      </section>
+    {% endif %}
+
+    {% if questions %}
+      <div class="filter-bar">
+        <span style="color:var(--muted); font-size:14px;">المستوى: {{ level or 'All' }}</span>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <a class="{{ 'active' if (level or 'All') == 'All' else '' }}" href="{{ url_for('quiz', level='All') }}">الكل</a>
+          <a class="{{ 'active' if level == 'Easy' else '' }}" href="{{ url_for('quiz', level='Easy') }}">Easy</a>
+          <a class="{{ 'active' if level == 'Medium' else '' }}" href="{{ url_for('quiz', level='Medium') }}">Medium</a>
+        </div>
+      </div>
+
+      <form method="post">
+        <div class="name-row">
+          <input type="text" name="student_name" value="{{ session.get('user', '') }}" placeholder="اسم الطالب" />
+        </div>
+
+        {% for q in questions %}
+          <section class="q-card">
+            <input type="hidden" name="q_ids" value="{{ q['id'] }}" />
+            <div class="q-head">
+              <h2 class="q-title">{{ loop.index }}. {{ q['question'] }}</h2>
+              {% if q['difficulty'] %}<span class="diff">{{ q['difficulty'] }}</span>{% endif %}
+            </div>
+
+            {% for opt in [
+              q.get('opt_a') or q.get('option_a'),
+              q.get('opt_b') or q.get('option_b'),
+              q.get('opt_c') or q.get('option_c'),
+              q.get('opt_d') or q.get('option_d')
+            ] %}
+              {% if opt %}
+                <label class="opt">
+                  <input type="radio" name="q_{{ q['id'] }}" value="{{ opt }}" required />
+                  <span>{{ opt }}</span>
+                </label>
+              {% endif %}
+            {% endfor %}
+          </section>
+        {% endfor %}
+
+        <button class="submit-btn" type="submit">إرسال الإجابات وحساب النتيجة</button>
+      </form>
+    {% elif not result %}
+      <div class="q-card">لا توجد أسئلة متاحة حاليًا.</div>
+    {% endif %}
+  </main>
+</body>
+</html>
